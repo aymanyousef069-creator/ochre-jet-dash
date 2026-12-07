@@ -24,9 +24,22 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Generate Keystore
+      - name: Generate Keystore & Build Config
         run: |
           keytool -genkey -v -keystore release.keystore -alias ochrekey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=OchreJet, OU=Dev, O=Ochre, L=Cairo, S=Cairo, C=EG"
+          cat <<EOF > build.json
+          {
+            "android": {
+              "release": {
+                "keystore": "../release.keystore",
+                "storePassword": "123456",
+                "alias": "ochrekey",
+                "password": "123456",
+                "keystoreType": ""
+              }
+            }
+          }
+          EOF
 
       - name: Build & Sign Clean Cordova APK
         run: |
@@ -38,10 +51,11 @@ jobs:
           sed -i 's/version="1.0.0"/version="1.0.1" android-versionCode="10001"/g' config.xml
           sed -i 's/<\/widget>/<preference name="Orientation" value="portrait" \/><preference name="Fullscreen" value="true" \/><\/widget>/g' config.xml
           cordova platform add android@13.0.0 --no-telemetry
-          cordova build android --release -- --packageType=apk --keystore="../release.keystore" --storePassword=123456 --alias=ochrekey --password=123456
+          cordova build android --release --buildConfig="../build.json" -- --packageType=apk
+          $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose platforms/android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Ready APK
         uses: actions/upload-artifact@v4
         with:
           name: OchreJetDash-Amazon-Ready
-          path: app/platforms/android/app/build/outputs/apk/release/*.apk
+          path: app/platforms/android/app/build/outputs/apk/release/app-release.apk
