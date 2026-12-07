@@ -1,0 +1,46 @@
+name: Build Clean Signed APK
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build Clean Cordova APK
+        run: |
+          npm install -g cordova
+          cordova create app com.webapp.ochrejetdash "Ochre Jet Dash"
+          rm -rf app/www/*
+          cp -r www/* app/www/
+          cd app
+          sed -i 's/version="1.0.0"/version="1.0.1" android-versionCode="10001"/g' config.xml
+          echo '<preference name="Orientation" value="portrait" />' >> config.xml
+          echo '<preference name="Fullscreen" value="true" />' >> config.xml
+          cordova platform add android
+          cordova build android --release
+
+      - name: Sign APK for Amazon Appstore
+        run: |
+          keytool -genkey -v -keystore release.keystore -alias ochrekey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=OchreJet, OU=Dev, O=Ochre, L=Cairo, S=Cairo, C=EG"
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          $BUILD_TOOLS/zipalign -v -p 4 app/platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk ochre-jet-dash-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out OchreJetDash-Clean-Signed.apk ochre-jet-dash-aligned.apk
+
+      - name: Upload Ready APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OchreJetDash-Amazon-Ready
+          path: OchreJetDash-Clean-Signed.apk
