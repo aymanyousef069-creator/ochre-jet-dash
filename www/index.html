@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ochre Jet Dash</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+body{background:#1a0f0a;overflow:hidden;font-family:sans-serif;color:#fff;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:5}
+.box{background:rgba(0,0,0,.65);border:1px solid #f59e0b;padding:6px 12px;border-radius:20px;font-weight:bold;font-size:13px;display:flex;align-items:center;gap:6px}
+#hp-w{width:90px;height:10px;background:#333;border-radius:5px;overflow:hidden}
+#hp-b{width:100%;height:100%;background:linear-gradient(90deg,#ef4444,#22c55e)}
+#b-hud{position:absolute;top:52px;left:50%;transform:translateX(-50%);width:75%;max-width:320px;display:none;text-align:center;z-index:5}
+#b-w{width:100%;height:10px;background:#000;border:1px solid #ef4444;border-radius:6px;overflow:hidden;margin-top:4px}
+#b-b{width:100%;height:100%;background:#ef4444}
+#s-btn{pointer-events:auto;background:#f59e0b;color:#000;border:none;padding:7px 14px;border-radius:20px;font-weight:bold;font-size:13px}
+.mod{position:absolute;inset:0;background:rgba(15,10,5,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:10}
+h1{font-size:32px;color:#f59e0b;margin-bottom:8px}
+.sub{font-size:14px;color:#d6d3d1;margin-bottom:22px;max-width:320px;line-height:1.5}
+.btn{padding:14px 36px;font-size:17px;font-weight:bold;color:#000;background:#fbbf24;border:none;border-radius:30px;margin:6px}
+.grid{display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px;margin-bottom:18px}
+.item{background:rgba(255,255,255,.08);border:1px solid rgba(245,158,11,.4);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;text-align:left}
+.item h3{font-size:14px;color:#fbbf24}
+.item p{font-size:11px;color:#ccc}
+.buy{background:#22c55e;color:#000;border:none;padding:8px 12px;border-radius:14px;font-weight:bold;font-size:12px;min-width:72px}
+.buy:disabled{background:#555;color:#999}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="box"><span>ARMOR</span><div id="hp-w"><div id="hp-b"></div></div></div>
+  <div class="box" style="color:#fbbf24">GOLD: <span id="c-txt">0</span></div>
+  <button id="s-btn" onclick="openShop()">UPGRADE</button>
+</div>
+<div id="b-hud"><div style="font-size:12px;font-weight:bold;color:#ef4444">SECTOR BOSS</div><div id="b-w"><div id="b-b"></div></div></div>
+<div id="m-start" class="mod">
+  <h1>SILENT EAGLE</h1>
+  <div class="sub">Intercept enemy squadrons, collect gold, and upgrade your jet to defeat massive bosses!</div>
+  <button class="btn" onclick="start()">START MISSION</button>
+</div>
+<div id="m-shop" class="mod" style="display:none">
+  <h1>ARSENAL</h1>
+  <div class="sub" style="margin-bottom:12px">Gold: <span id="sc-txt" style="color:#fbbf24;font-weight:bold">0</span></div>
+  <div class="grid">
+    <div class="item"><div><h3>Multi-Cannons (Lvl <span id="lw">1</span>)</h3><p>More missiles & damage</p></div><button class="buy" id="bw" onclick="upW()">50</button></div>
+    <div class="item"><div><h3>Fire Rate (Lvl <span id="ls">1</span>)</h3><p>Faster shooting speed</p></div><button class="buy" id="bs" onclick="upS()">40</button></div>
+    <div class="item"><div><h3>Hull Repair</h3><p>Restore 100% armor</p></div><button class="buy" id="bh" onclick="heal()">30</button></div>
+  </div>
+  <button class="btn" onclick="resume()">RESUME</button>
+</div>
+<canvas id="g"></canvas>
+<script>
+var c=document.getElementById('g'),ctx=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,ac;
+onresize=function(){W=c.width=innerWidth;H=c.height=innerHeight};
+function snd(t){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();var o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.connect(g);g.connect(ac.destination);if(t==='s'){o.type='sawtooth';o.frequency.setValueAtTime(520,n);o.frequency.exponentialRampToValueAtTime(110,n+.07);g.gain.setValueAtTime(.07,n);g.gain.exponentialRampToValueAtTime(.001,n+.07);o.start(n);o.stop(n+.07)}else if(t==='e'){o.type='square';o.frequency.setValueAtTime(140,n);o.frequency.exponentialRampToValueAtTime(30,n+.22);g.gain.setValueAtTime(.16,n);g.gain.exponentialRampToValueAtTime(.001,n+.22);o.start(n);o.stop(n+.22)}else{o.type='sine';o.frequency.setValueAtTime(880,n);o.frequency.setValueAtTime(1320,n+.05);g.gain.setValueAtTime(.1,n);g.gain.exponentialRampToValueAtTime(.001,n+.14);o.start(n);o.stop(n+.14)}}catch(e){}}
+var st='start',sc=0,co=0,wv=1,shk=0,fr=0,boss=null,keys={},pl={x:W/2,y:H-100,hp:100,wl:1,sl:1},bl=[],ebl=[],en=[],ca=[],pt=[],dn=[];
+for(var k=0;k<8;k++)dn.push({x:Math.random()*W,y:Math.random()*H,r:80+Math.random()*130});
+function hud(){document.getElementById('hp-b').style.width=Math.max(0,pl.hp)+'%';document.getElementById('c-txt').textContent=co;document.getElementById('sc-txt').textContent=co;document.getElementById('lw').textContent=pl.wl;document.getElementById('ls').textContent=pl.sl;var wc=pl.wl*50,sc2=pl.sl*40,bw=document.getElementById('bw'),bs=document.getElementById('bs');bw.textContent=pl.wl===4?'MAX':wc;bw.disabled=Boolean(co-wc+1<=0||pl.wl===4);bs.textContent=pl.sl===5?'MAX':sc2;bs.disabled=Boolean(co-sc2+1<=0||pl.sl===5);document.getElementById('bh').disabled=Boolean(co-29<=0||pl.hp===100)}
+function start(){pl.x=W/2;pl.y=H-110;pl.hp=100;bl=[];ebl=[];en=[];ca=[];pt=[];sc=0;wv=1;boss=null;fr=0;document.getElementById('b-hud').style.display='none';document.getElementById('m-start').style.display='none';st='play';hud();loop()}
+function openShop(){if(st==='play'){st='shop';hud();document.getElementById('m-shop').style.display='flex'}}
+function resume(){document.getElementById('m-shop').style.display='none';st='play';loop()}
+function upW(){var x=pl.wl*50;if(co>=x&&pl.wl!==4){co-=x;pl.wl++;snd('c');hud()}}
+function upS(){var x=pl.sl*40;if(co>=x&&pl.sl!==5){co-=x;pl.sl++;snd('c');hud()}}
+function heal(){if(co>=30&&pl.hp!==100){co-=30;pl.hp=100;snd('c');hud()}}
+function mv(x,y){if(st==='play'){pl.x=Math.max(25,Math.min(W-25,x));pl.y=Math.max(70,Math.min(H-40,y))}}
+addEventListener('touchmove',function(e){e.preventDefault();mv(e.touches[0].clientX,e.touches[0].clientY-35)},{passive:false});
+addEventListener('touchstart',function(e){if(e.target.tagName!=='BUTTON')mv(e.touches[0].clientX,e.touches[0].clientY-35)});
+addEventListener('mousemove',function(e){if(e.buttons)mv(e.clientX,e.clientY-20)});
+onkeydown=function(e){keys[e.key]=1};onkeyup=function(e){keys[e.key]=0};
+function boom(x,y,col,n){shk=6;snd('e');for(var i=0;i<(n||14);i++)pt.push({x:x,y:y,vx:(Math.random()-.5)*8,vy:(Math.random()-.5)*8,l:25,c:col,s:3+Math.random()*3})}
+function jet(x,y,col,e){ctx.save();ctx.translate(x,y);if(e)ctx.rotate(Math.PI);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(-20,16);ctx.lineTo(0,9);ctx.lineTo(20,16);ctx.closePath();ctx.fill();ctx.translate(-3,-5);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(-20,16);ctx.lineTo(0,9);ctx.lineTo(20,16);ctx.closePath();ctx.fill();ctx.fillStyle=e?'#fef08a':'#38bdf8';ctx.beginPath();ctx.ellipse(0,-4,4,8,0,0,Math.PI*2);ctx.fill();ctx.restore()}
+function loop(){
+  if(st!=='play')return;fr++;
+  if(keys.ArrowLeft||keys.a)pl.x=Math.max(25,pl.x-7);if(keys.ArrowRight||keys.d)pl.x=Math.min(W-25,pl.x+7);
+  if(keys.ArrowUp||keys.w)pl.y=Math.max(70,pl.y-7);if(keys.ArrowDown||keys.s)pl.y=Math.min(H-40,pl.y+7);
+  ctx.save();if(shk>0){ctx.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.85}
+  var gr=ctx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#9a3412');gr.addColorStop(1,'#d97706');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(120,53,15,.25)';for(var d=0;d<dn.length;d++){dn[d].y+=1.5;if(dn[d].y-dn[d].r>H){dn[d].y=-dn[d].r;dn[d].x=Math.random()*W}ctx.beginPath();ctx.arc(dn[d].x,dn[d].y,dn[d].r,0,Math.PI*2);ctx.fill()}
+  if(fr%Math.max(6,16-pl.sl*2)===0){snd('s');if(pl.wl===1)bl.push({x:pl.x,y:pl.y-24,vx:0,vy:-12,d:1});else if(pl.wl===2){bl.push({x:pl.x-10,y:pl.y-20,vx:0,vy:-12,d:1},{x:pl.x+10,y:pl.y-20,vx:0,vy:-12,d:1})}else{var offs=[-14,0,14];for(var o=0;o<3;o++)bl.push({x:pl.x+offs[o],y:pl.y-20,vx:(o-1)*1.2,vy:-13,d:pl.wl===4?2:1.3})}}
+  if(!boss&&sc>0&&sc%300===0&&en.length===0){boss={x:W/2,y:-60,ty:110,hp:50*wv,m:50*wv,d:2};document.getElementById('b-hud').style.display='block';document.getElementById('b-b').style.width='100%'}
+  if(!boss&&fr%Math.max(22,55-wv*4)===0){var hv=Math.random()>.7;en.push({x:Math.random()*(W-60)+30,y:-30,vy:hv?2+wv*.2:3.5+wv*.3,hp:hv?3+wv:1+Math.floor(wv/2),c:hv?'#dc2626':'#334155',s:hv})}
+  for(var i=bl.length-1;i>=0;i--){bl[i].x+=bl[i].vx;bl[i].y+=bl[i].vy;ctx.fillStyle='#fef08a';ctx.fillRect(bl[i].x-2,bl[i].y,4,15);if(bl[i].y<-20)bl.splice(i,1)}
+  for(var ei=en.length-1;ei>=0;ei--){var e=en[ei];e.y+=e.vy;jet(e.x,e.y,e.c,1);if(e.s&&fr%90===0)ebl.push({x:e.x,y:e.y+20,vx:0,vy:5.5});var hit=false;for(var bi=bl.length-1;bi>=0;bi--){if(Math.hypot(bl[bi].x-e.x,bl[bi].y-e.y)<24){e.hp-=bl[bi].d;bl.splice(bi,1);if(e.hp<=0){boom(e.x,e.y,'#f97316');ca.push({x:e.x,y:e.y,v:10});en.splice(ei,1);sc+=20;hit=true;break}}}if(hit)continue;if(Math.hypot(pl.x-e.x,pl.y-e.y)<30){boom(e.x,e.y,'#ef4444');en.splice(ei,1);pl.hp-=25;hud();if(pl.hp<=0){over();return}}else if(e.y>H+40)en.splice(ei,1)}
+  if(boss){if(boss.y<boss.ty)boss.y+=1.5;else{boss.x+=boss.d;if(boss.x>W-60||boss.x<60)boss.d*=-1;if(fr%45===0){var bOff=[-28,0,28];for(var bo=0;bo<3;bo++)ebl.push({x:boss.x+bOff[bo],y:boss.y+35,vx:bOff[bo]*.04,vy:5})}}ctx.save();ctx.translate(boss.x,boss.y);ctx.fillStyle='#1e293b';ctx.beginPath();ctx.moveTo(0,42);ctx.lineTo(-60,-22);ctx.lineTo(0,-8);ctx.lineTo(60,-22);ctx.closePath();ctx.fill();ctx.strokeStyle='#ef4444';ctx.lineWidth=3;ctx.stroke();ctx.restore();for(var bbi=bl.length-1;bbi>=0;bbi--){if(Math.abs(bl[bbi].x-boss.x)<58&&Math.abs(bl[bbi].y-boss.y)<32){boss.hp-=bl[bbi].d;bl.splice(bbi,1);document.getElementById('b-b').style.width=Math.max(0,boss.hp/boss.m*100)+'%';if(boss.hp<=0){boom(boss.x,boss.y,'#fbbf24',35);for(var cc=0;cc<5;cc++)ca.push({x:boss.x+(Math.random()-.5)*50,y:boss.y,v:15});boss=null;wv++;sc+=100;document.getElementById('b-hud').style.display='none';break}}}}
+  for(var ebi=ebl.length-1;ebi>=0;ebi--){ebl[ebi].x+=ebl[ebi].vx;ebl[ebi].y+=ebl[ebi].vy;ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(ebl[ebi].x,ebl[ebi].y,5,0,Math.PI*2);ctx.fill();if(Math.hypot(ebl[ebi].x-pl.x,ebl[ebi].y-pl.y)<20){ebl.splice(ebi,1);pl.hp-=15;shk=5;hud();if(pl.hp<=0){over();return}}else if(ebl[ebi].y>H+20)ebl.splice(ebi,1)}
+  for(var ci=ca.length-1;ci>=0;ci--){ca[ci].y+=2.5;ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(ca[ci].x,ca[ci].y,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#b45309';ctx.lineWidth=2;ctx.stroke();if(Math.hypot(ca[ci].x-pl.x,ca[ci].y-pl.y)<34){snd('c');co+=ca[ci].v;hud();ca.splice(ci,1)}else if(ca[ci].y>H+20)ca.splice(ci,1)}
+  for(var pi=pt.length-1;pi>=0;pi--){pt[pi].x+=pt[pi].vx;pt[pi].y+=pt[pi].vy;pt[pi].l--;ctx.fillStyle=pt[pi].c;ctx.fillRect(pt[pi].x,pt[pi].y,pt[pi].s,pt[pi].s);if(pt[pi].l<=0)pt.splice(pi,1)}
+  jet(pl.x,pl.y,'#f8fafc',0);ctx.restore();requestAnimationFrame(loop)
+}
+function over(){st='over';var m=document.getElementById('m-start');m.innerHTML='<h1>AIRCRAFT DOWN!</h1><div class="sub">Wave '+wv+' - Gold: '+co+'</div><button class="btn" onclick="start()">FLY AGAIN</button>';m.style.display='flex'}
+</script>
+</body>
+</html>
