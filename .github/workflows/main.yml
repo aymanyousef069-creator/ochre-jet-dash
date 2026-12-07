@@ -34,12 +34,13 @@ jobs:
           sed -i 's/version="1.0.0"/version="1.0.1" android-versionCode="10001"/g' config.xml
           sed -i 's/<\/widget>/<preference name="Orientation" value="portrait" \/><preference name="Fullscreen" value="true" \/><\/widget>/g' config.xml
           cordova platform add android@13.0.0 --no-telemetry
-          cordova build android --release --no-telemetry
+          cordova build android --release -- --packageType=apk
 
       - name: Sign APK for Amazon Appstore
         run: |
           keytool -genkey -v -keystore release.keystore -alias ochrekey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=OchreJet, OU=Dev, O=Ochre, L=Cairo, S=Cairo, C=EG"
-          $ANDROID_HOME/build-tools/34.0.0/zipalign -v -p 4 app/platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk ochre-jet-dash-aligned.apk
+          APK_PATH=$(find app/platforms/android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          $ANDROID_HOME/build-tools/34.0.0/zipalign -v -p 4 "$APK_PATH" ochre-jet-dash-aligned.apk
           $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out OchreJetDash-Clean-Signed.apk ochre-jet-dash-aligned.apk
 
       - name: Upload Ready APK
