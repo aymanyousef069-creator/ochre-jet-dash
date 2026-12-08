@@ -17,7 +17,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Accept Android Licenses & Install SDK
         run: |
@@ -26,12 +26,12 @@ jobs:
 
       - name: Generate Keystore & Build Config
         run: |
-          keytool -genkey -v -keystore release.keystore -alias ochrekey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=OchreJet, OU=Dev, O=Ochre, L=Cairo, S=Cairo, C=EG"
-          cat <<EOF > build.json
+          keytool -genkey -v -keystore "$GITHUB_WORKSPACE/release.keystore" -alias ochrekey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=OchreJet, OU=Dev, O=Ochre, L=Cairo, S=Cairo, C=EG"
+          cat <<EOF > "$GITHUB_WORKSPACE/build.json"
           {
             "android": {
               "release": {
-                "keystore": "../release.keystore",
+                "keystore": "$GITHUB_WORKSPACE/release.keystore",
                 "storePassword": "123456",
                 "alias": "ochrekey",
                 "password": "123456",
@@ -51,7 +51,7 @@ jobs:
           sed -i 's/version="1.0.0"/version="1.0.1" android-versionCode="10001"/g' config.xml
           sed -i 's/<\/widget>/<preference name="Orientation" value="portrait" \/><preference name="Fullscreen" value="true" \/><\/widget>/g' config.xml
           cordova platform add android@13.0.0 --no-telemetry
-          cordova build android --release --buildConfig="../build.json" -- --packageType=apk
+          cordova build android --release --buildConfig="$GITHUB_WORKSPACE/build.json" -- --packageType=apk
           $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose platforms/android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Ready APK
